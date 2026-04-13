@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz THPT Nâng Cao</title>
+
+<style>
+body {
+  margin:0;
+  font-family:Segoe UI;
+  background:linear-gradient(135deg,#667eea,#764ba2);
+  color:white;
+}
+
+.container {
+  max-width:650px;
+  margin:auto;
+  padding:20px;
+}
+
+.card {
+  background:white;
+  color:black;
+  padding:20px;
+  border-radius:15px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.2);
+}
+
+h2,h3{text-align:center;}
+
+input {
+  width:100%;
+  padding:15px;
+  font-size:18px;
+  border-radius:12px;
+  border:none;
+  margin:10px 0;
+  text-align:center;
+}
+
+button {
+  padding:15px;
+  border:none;
+  border-radius:10px;
+  font-weight:bold;
+  cursor:pointer;
+  width:100%;
+  margin-top:10px;
+}
+
+.start-btn { background:#2ecc71; color:white; }
+
+#answers {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+#answers button:nth-child(1){background:#e74c3c;}
+#answers button:nth-child(2){background:#3498db;}
+#answers button:nth-child(3){background:#f1c40f;color:black;}
+#answers button:nth-child(4){background:#2ecc71;}
+
+.correct {background:#2ecc71 !important;}
+.wrong {background:#e74c3c !important;}
+
+.top-bar {
+  display:flex;
+  justify-content:space-between;
+}
+
+.progress-bar {
+  height:10px;
+  background:#ddd;
+  border-radius:5px;
+  margin:10px 0;
+}
+
+.progress {
+  height:10px;
+  width:100%;
+  background:#2ecc71;
+}
+
+#quiz,#result {display:none;}
+#next-btn {background:orange;display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login" class="card">
+<h2>🎮 Quiz THPT Nâng Cao</h2>
+<input id="username" placeholder="Nhập tên...">
+<button id="start" class="start-btn">Bắt đầu</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="card">
+
+<p id="player"></p>
+
+<div class="top-bar">
+<span>❤️ <span id="life">3</span></span>
+<span>⭐ <span id="score">0</span></span>
+<span>⏰ <span id="timer">10</span></span>
+</div>
+
+<!-- TIME -->
+<div class="progress-bar">
+<div id="time-progress" class="progress"></div>
+</div>
+
+<!-- QUIZ PROGRESS -->
+<div class="progress-bar">
+<div id="quiz-progress" class="progress"></div>
+</div>
+
+<h3 id="question"></h3>
+<div id="answers"></div>
+
+<p id="explanation"></p>
+<button id="next-btn">Câu tiếp</button>
+
+</div>
+
+<!-- RESULT -->
+<div id="result" class="card">
+<h2>Kết quả</h2>
+<p id="final"></p>
+<div id="leaderboard"></div>
+<button onclick="location.reload()">Chơi lại</button>
+</div>
+
+</div>
+
+<script>
+const allQuestions = [
+{q:"Đạo hàm của x² là?",o:["2x","x","x²","2"],a:0,e:"d/dx(x²)=2x"},
+{q:"∫2x dx = ?",o:["x² + C","2x²","x²","2x"],a:0,e:"Nguyên hàm cơ bản"},
+{q:"log2(8) = ?",o:["2","3","4","1"],a:1,e:"2^3=8"},
+{q:"Giới hạn lim(x→0) sinx/x = ?",o:["0","1","∞","-1"],a:1,e:"Giới hạn cơ bản"},
+{q:"Gia tốc hướng tâm?",o:["v²/r","v/r","r/v","v²*r"],a:0,e:"Công thức vật lý"},
+{q:"pH < 7 là gì?",o:["Bazơ","Axit","Muối","Nước"],a:1,e:"pH<7 là axit"},
+{q:"sin30°=?",o:["1/2","√2/2","1","0"],a:0,e:"Giá trị cơ bản"},
+{q:"cos60°=?",o:["1/2","√2/2","1","0"],a:0,e:"Giá trị cơ bản"},
+{q:"1 byte = ?",o:["8 bit","16 bit","32 bit","4 bit"],a:0,e:"Tin học"},
+{q:"E=mc² là của ai?",o:["Newton","Einstein","Tesla","Bohr"],a:1,e:"Thuyết tương đối"}
+];
+
+let questions=[],current=0,score=0,life=3,time=10,timer,username="";
+
+const login=document.getElementById('login');
+const quiz=document.getElementById('quiz');
+const result=document.getElementById('result');
+
+const question=document.getElementById('question');
+const answers=document.getElementById('answers');
+const explanation=document.getElementById('explanation');
+
+const nextBtn=document.getElementById('next-btn');
+const scoreEl=document.getElementById('score');
+const lifeEl=document.getElementById('life');
+const timerEl=document.getElementById('timer');
+const timeProgress=document.getElementById('time-progress');
+const quizProgress=document.getElementById('quiz-progress');
+
+const final=document.getElementById('final');
+const leaderboard=document.getElementById('leaderboard');
+
+document.getElementById('start').onclick=()=>{
+  username=document.getElementById('username').value.trim();
+
+  if(!username) return alert("Nhập tên!");
+  if(username.length>15) return alert("Tên tối đa 15 ký tự!");
+
+  questions=[...allQuestions].sort(()=>Math.random()-0.5);
+
+  document.getElementById('player').innerText="👤 "+username;
+
+  login.style.display="none";
+  quiz.style.display="block";
+
+  loadQuestion();
+};
+
+function loadQuestion(){
+  clearInterval(timer);
+
+  if(current>=questions.length||life<=0){
+    endGame();return;
+  }
+
+  let q=questions[current];
+
+  question.innerText=q.q;
+  answers.innerHTML="";
+  explanation.innerText="";
+  nextBtn.style.display="none";
+
+  q.o.forEach((opt,i)=>{
+    let btn=document.createElement("button");
+    btn.innerText=opt;
+    btn.onclick=()=>checkAnswer(i);
+    answers.appendChild(btn);
+  });
+
+  updateProgress();
+  startTimer();
+}
+
+function startTimer(){
+  time=10;
+  timerEl.innerText=time;
+  timeProgress.style.width="100%";
+
+  timer=setInterval(()=>{
+    time--;
+    timerEl.innerText=time;
+    timeProgress.style.width=(time/10*100)+"%";
+
+    if(time<=0){
+      clearInterval(timer);
+      life--;
+      lifeEl.innerText=life;
+
+      let q=questions[current];
+      let buttons=answers.querySelectorAll("button");
+
+      buttons.forEach(btn=>btn.disabled=true);
+      buttons[q.a].classList.add("correct");
+
+      explanation.innerText="⏰ Hết giờ!";
+      nextBtn.style.display="block";
+    }
+  },1000);
+}
+
+function checkAnswer(i){
+  clearInterval(timer);
+
+  let q=questions[current];
+  let buttons=answers.querySelectorAll("button");
+
+  buttons.forEach((btn,index)=>{
+    btn.disabled=true;
+    if(index===q.a) btn.classList.add("correct");
+    else if(index===i) btn.classList.add("wrong");
+  });
+
+  if(i===q.a){
+    score+=10;
+    explanation.innerText="✅ "+q.e;
+  } else {
+    life--;
+    explanation.innerText="❌ "+q.e;
+  }
+
+  scoreEl.innerText=score;
+  lifeEl.innerText=life;
+
+  nextBtn.style.display="block";
+}
+
+nextBtn.onclick=()=>{
+  current++;
+  loadQuestion();
+};
+
+function updateProgress(){
+  quizProgress.style.width=(current/questions.length*100)+"%";
+}
+
+function endGame(){
+  quiz.style.display="none";
+  result.style.display="block";
+
+  final.innerText=username+" đạt "+score+" điểm";
+
+  saveScore();
+  showLeaderboard();
+}
+
+function saveScore(){
+  let data=JSON.parse(localStorage.getItem("scores")||"[]");
+  data.push({name:username,score});
+  localStorage.setItem("scores",JSON.stringify(data));
+}
+
+function showLeaderboard(){
+  let data=JSON.parse(localStorage.getItem("scores")||"[]");
+  data.sort((a,b)=>b.score-a.score);
+
+  let html="<h3>🏆 BXH</h3>";
+  data.slice(0,5).forEach(d=>{
+    html+=`<p>${d.name}: ${d.score}</p>`;
+  });
+
+  leaderboard.innerHTML=html;
+}
+</script>
+
+</body>
+</html>
